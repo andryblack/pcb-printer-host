@@ -439,7 +439,7 @@ function printer:print( config )
 	local sself = self
 	self._progress = 0
 	log.info('printer:print')
-	self.pcb:apply_config( config )
+	self.pcb:set_config( config )
 
 	async.run(function()
 		local r,err = xpcall(function()

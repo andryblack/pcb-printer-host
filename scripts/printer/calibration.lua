@@ -19,7 +19,8 @@ function calibration:prepare_print( protocol , position_x)
 
 	self._start_r = math.ceil(position_x)
 	self._start_l = self._start_r + width * 8
-	protocol:move_x(self._start_r-5,application.printer:get_idle_speed_x())
+	local idle_speed = application.printer:calc_speed(application.printer:get_idle_speed_x())
+	protocol:move_x(self._start_r-5,idle_speed)
 	async.pause(1000)
 	self._dir = 'r'
 	self._pos_y = 0
