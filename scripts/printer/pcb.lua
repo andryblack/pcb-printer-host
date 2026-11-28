@@ -31,6 +31,7 @@ function PCB:reset(  )
 		negative = application.printer.settings.pcb_negative,
 		drill_kern_r = application.printer.settings.pcb_drill_kern_r,
 		drill_kern_or = application.printer.settings.pcb_drill_kern_or,
+		clear_holes = application.printer.settings.pcb_clear_holes,
 		y_resolution = 180*4/25.4,
 		speed = application.printer.settings.print_speed or 500.0,
 		flash_time = application.printer.settings.flash_time or 50.0,
@@ -313,6 +314,7 @@ function PCB:build_print(  )
 				local g = Geometry.import(self:flip_polygons(layer.polygons),resolution)
 				self:union_layer(canvas,g)
 			elseif layer.type == 'drill' then
+				local clear_holes = self._config.clear_holes
 				local g = Geometry.new{}
 				local go = Geometry.new{}
 				for _,p in ipairs(self:flip_points(layer.points)) do
@@ -321,21 +323,27 @@ function PCB:build_print(  )
 							{p.x*resolution, p.y*resolution},
 							{p.x2*resolution, p.y2*resolution}
 						}
-						local pg = Geometry.new_path_buffer(path,self._config.drill_kern_r*resolution*2)
-						g:union(pg)
+						if clear_holes then
+							local pg = Geometry.new_path_buffer(path,self._config.drill_kern_r*resolution*2)
+							g:union(pg)
+						end
 						local po = Geometry.new_path_buffer(path,self._config.drill_kern_or*resolution*2)
 						go:union(po)
 					else
-						local pg = Geometry.new_circle(p.x*resolution,
-								p.y*resolution,self._config.drill_kern_r*resolution)
-						g:union(pg)
+						if clear_holes then
+							local pg = Geometry.new_circle(p.x*resolution,
+									p.y*resolution,self._config.drill_kern_r*resolution)
+							g:union(pg)
+						end
 						local po = Geometry.new_circle(p.x*resolution,
 								p.y*resolution,self._config.drill_kern_or*resolution)
 						go:union(po)
 					end
 				end
 				self:union_layer(canvas,go)
-				self:difference_layer(canvas,g)
+				if clear_holes then
+					self:difference_layer(canvas,g)
+				end
 			end
 			
 		end

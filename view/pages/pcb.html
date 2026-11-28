@@ -75,9 +75,19 @@
     </div>
 
     <div class="pcb-switches mb-2">
-      <div class="form-check form-switch">
-        <input class="form-check-input" type="checkbox" value="" <%- printer.pcb:get_config().negative and 'checked' or '' %> id="config-negative">
-        <label class="form-check-label" for="config-negative">Negative</label>
+      <div class="row g-1">
+        <div class="col-6">
+          <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" value="" <%- printer.pcb:get_config().negative and 'checked' or '' %> id="config-negative">
+            <label class="form-check-label" for="config-negative">Negative</label>
+          </div>
+        </div>
+        <div class="col-6">
+          <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" value="" <%- printer.pcb:get_config().clear_holes and 'checked' or '' %> id="config-clear-holes">
+            <label class="form-check-label" for="config-clear-holes">Clear holes</label>
+          </div>
+        </div>
       </div>
       <div class="row g-1">
         <div class="col-6">
@@ -486,6 +496,7 @@ function visible_layer(i,v) {
 $("#update").click(function() {
 	let config = {
 		negative: $("#config-negative").is(":checked"),
+    clear_holes: $("#config-clear-holes").is(":checked"),
     speed: parseFloat($("#config-speed").val()),
     flash_time: parseFloat($("#config-flash-time").val()),
     position_x: parseFloat($("#config-position-x").val()),
