@@ -31,7 +31,7 @@ function PCB:reset(  )
 		negative = application.printer.settings.pcb_negative,
 		drill_kern_r = application.printer.settings.pcb_drill_kern_r,
 		drill_kern_or = application.printer.settings.pcb_drill_kern_or,
-		clear_holes = application.printer.settings.pcb_clear_holes,
+		generate_kerning = application.printer.settings.pcb_generate_kerning,
 		y_resolution = 180*4/25.4,
 		speed = application.printer.settings.print_speed or 500.0,
 		flash_time = application.printer.settings.flash_time or 50.0,
@@ -314,34 +314,29 @@ function PCB:build_print(  )
 				local g = Geometry.import(self:flip_polygons(layer.polygons),resolution)
 				self:union_layer(canvas,g)
 			elseif layer.type == 'drill' then
-				local clear_holes = self._config.clear_holes
-				local g = Geometry.new{}
-				local go = Geometry.new{}
-				for _,p in ipairs(self:flip_points(layer.points)) do
-					if p.x2 then
-						local path = {
-							{p.x*resolution, p.y*resolution},
-							{p.x2*resolution, p.y2*resolution}
-						}
-						if clear_holes then
+				if self._config.generate_kerning then
+					local g = Geometry.new{}
+					local go = Geometry.new{}
+					for _,p in ipairs(self:flip_points(layer.points)) do
+						if p.x2 then
+							local path = {
+								{p.x*resolution, p.y*resolution},
+								{p.x2*resolution, p.y2*resolution}
+							}
 							local pg = Geometry.new_path_buffer(path,self._config.drill_kern_r*resolution*2)
 							g:union(pg)
-						end
-						local po = Geometry.new_path_buffer(path,self._config.drill_kern_or*resolution*2)
-						go:union(po)
-					else
-						if clear_holes then
+							local po = Geometry.new_path_buffer(path,self._config.drill_kern_or*resolution*2)
+							go:union(po)
+						else
 							local pg = Geometry.new_circle(p.x*resolution,
 									p.y*resolution,self._config.drill_kern_r*resolution)
 							g:union(pg)
+							local po = Geometry.new_circle(p.x*resolution,
+									p.y*resolution,self._config.drill_kern_or*resolution)
+							go:union(po)
 						end
-						local po = Geometry.new_circle(p.x*resolution,
-								p.y*resolution,self._config.drill_kern_or*resolution)
-						go:union(po)
 					end
-				end
-				self:union_layer(canvas,go)
-				if clear_holes then
+					self:union_layer(canvas,go)
 					self:difference_layer(canvas,g)
 				end
 			end
@@ -406,18 +401,39 @@ function PCB:build_print(  )
 
 	do
 		local p = pcb:child{'g',id='pnt1-pos',transform=self.pnt1 and 'translate(' .. self.pnt1.x..','..self.pnt1.y..')'}
-		p:draw_line(-1,0,1,0,
-			'stroke:#0000aa;stroke-width:0.1;')
-		p:draw_line(0,-1,0,1,
-			'stroke:#0000aa;stroke-width:0.1;')
+		p:child{'circle',cx=0,cy=0,r=0.5,style='fill:none;stroke:#ff0000;stroke-width:0.05;'}
+		p:draw_line(-0.5,0,0.5,0,
+			'stroke:#ff0000;stroke-width:0.05;')
+		p:draw_line(0,-0.5,0,0.5,
+			'stroke:#ff0000;stroke-width:0.05;')
 	end
 
 	do
 		local p = pcb:child{'g',id='pnt2-pos',transform=self.pnt2 and 'translate(' .. self.pnt2.x..','..self.pnt2.y..')'}
-		p:draw_line(-1,0,1,0,
-			'stroke:#0000aa;stroke-width:0.1;')
-		p:draw_line(0,-1,0,1,
-			'stroke:#0000aa;stroke-width:0.1;')
+		p:child{'circle',cx=0,cy=0,r=0.5,style='fill:none;stroke:#ff00ff;stroke-width:0.05;'}
+		p:draw_line(-0.5,0,0.5,0,
+			'stroke:#ff00ff;stroke-width:0.05;')
+		p:draw_line(0,-0.5,0,0.5,
+			'stroke:#ff00ff;stroke-width:0.05;')
+	end
+
+	-- hole markers: blue diagonal crosses on top of everything, independent of print settings
+	local holes_g = svg:child{'g',id='holes',style='pointer-events:none;'}
+	local holes_d = {}
+	local hole_cross = 0.25
+	for _,layer in ipairs(self._layers) do
+		if layer.type == 'drill' then
+			for _,p in ipairs(self:flip_points(layer.points)) do
+				table.insert(holes_d,string.format(
+					'M%.4f %.4fL%.4f %.4fM%.4f %.4fL%.4f %.4f',
+					p.x-hole_cross,p.y-hole_cross,p.x+hole_cross,p.y+hole_cross,
+					p.x-hole_cross,p.y+hole_cross,p.x+hole_cross,p.y-hole_cross))
+			end
+		end
+	end
+	if #holes_d > 0 then
+		holes_g:child{'path',d=table.concat(holes_d,' '),
+			style='fill:none;stroke:#0000ff;stroke-width:0.05;'}
 	end
 	
 	self._svg = svg:build()

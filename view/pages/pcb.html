@@ -57,7 +57,7 @@
       <div class="input-group input-group-sm col-sm-6"> 
         <input type="text" class="form-control" id="pnt1-info-x" value="<%= (printer.pcb:get_pnt('pnt1') or {}).x or '-'  %>" />
         <input type="text" class="form-control" id="pnt1-info-y" value="<%= (printer.pcb:get_pnt('pnt1') or {}).y or '-'  %>"/>
-        <button class="btn btn-outline-secondary" type="button" id="pnt1-select">
+        <button class="btn btn-outline-secondary" type="button" id="pnt1-select" style="color:#ff0000">
           <span data-feather="crosshair"></span>
         </button>
       </div>
@@ -68,7 +68,7 @@
       <div class="input-group input-group-sm col-sm-6"> 
         <input type="text" class="form-control" id="pnt2-info-x" value="<%= (printer.pcb:get_pnt('pnt2') or {}).x or '-'  %>"/>
         <input type="text" class="form-control" id="pnt2-info-y" value="<%= (printer.pcb:get_pnt('pnt2') or {}).y or '-'  %>"/>
-        <button class="btn btn-outline-secondary" type="button" id="pnt2-select">
+        <button class="btn btn-outline-secondary" type="button" id="pnt2-select" style="color:#ff00ff">
           <span data-feather="crosshair"></span>
         </button>
       </div>
@@ -84,8 +84,8 @@
         </div>
         <div class="col-6">
           <div class="form-check form-switch">
-            <input class="form-check-input" type="checkbox" value="" <%- printer.pcb:get_config().clear_holes and 'checked' or '' %> id="config-clear-holes">
-            <label class="form-check-label" for="config-clear-holes">Clear holes</label>
+            <input class="form-check-input" type="checkbox" value="" <%- printer.pcb:get_config().generate_kerning and 'checked' or '' %> id="config-generate-kerning">
+            <label class="form-check-label" for="config-generate-kerning">Generate kerning</label>
           </div>
         </div>
       </div>
@@ -204,6 +204,12 @@
 
 .pcb-preview-modal-body {
   background: #bdbdbd;
+}
+
+.pcb-view-cont .point-select {
+  fill: #000000;
+  fill-opacity: 0.15;
+  cursor: crosshair;
 }
 
 </style>
@@ -354,13 +360,7 @@ $('#preview-view').click(function() {
 });
 
 function update_svg() {
-  $(".pcb-view-cont svg:first-child .point-select").bind("click", function(ev) {
-    let pnt = $(ev.target);
-    let idx = pnt.data('idx');
-    let layer = pnt.data('layer');
-    console.log('select point:' + layer + ':' + idx);
-    on_point_selected(layer,idx);
-  });
+  refresh_select_points();
 }
 
 function update_points_pos() {
@@ -373,6 +373,116 @@ function update_points_pos() {
       'transform','translate(' + page_ctx.pnt2.x +','+page_ctx.pnt2.y +')')
   }
 }
+
+var select_points = null;
+var highlight_point = null;
+var highlight_el = null;
+
+var svg_ns = 'http://www.w3.org/2000/svg';
+
+function refresh_select_points() {
+  select_points = $(".pcb-view-cont svg:first-child .point-select");
+  highlight_point = null;
+  highlight_el = null;
+  var svg = $(".pcb-view-cont svg:first-child");
+  if (!svg.length) {
+    return;
+  }
+  // overlay above everything (including hole crosses): last child of the svg
+  var g = document.createElementNS(svg_ns, 'g');
+  g.setAttribute('id', 'point-highlight');
+  g.setAttribute('style', 'pointer-events:none;display:none;');
+  var circle = document.createElementNS(svg_ns, 'circle');
+  circle.setAttribute('cx', 0);
+  circle.setAttribute('cy', 0);
+  circle.setAttribute('fill', '#ff6600');
+  circle.setAttribute('fill-opacity', '0.45');
+  var cross = document.createElementNS(svg_ns, 'path');
+  cross.setAttribute('fill', 'none');
+  cross.setAttribute('stroke', '#ff0000');
+  cross.setAttribute('stroke-width', '0.05');
+  g.appendChild(circle);
+  g.appendChild(cross);
+  svg.get(0).appendChild(g);
+  highlight_el = { g: g, circle: circle, cross: cross };
+}
+
+function set_highlight_point(point) {
+  if (point === highlight_point) {
+    return;
+  }
+  highlight_point = point;
+  if (!highlight_el) {
+    return;
+  }
+  var g = highlight_el.g;
+  if (!point) {
+    g.setAttribute('style', 'pointer-events:none;display:none;');
+    return;
+  }
+  var r = point.r.baseVal.value;
+  var arm = 0.25; // same size as hole crosses
+  g.setAttribute('transform',
+    'translate(' + point.cx.baseVal.value + ',' + point.cy.baseVal.value + ')');
+  g.setAttribute('style', 'pointer-events:none;');
+  highlight_el.circle.setAttribute('r', r);
+  highlight_el.cross.setAttribute('d',
+    'M' + (-arm) + ' ' + (-arm) + 'L' + arm + ' ' + arm +
+    'M' + (-arm) + ' ' + arm + 'L' + arm + ' ' + (-arm));
+}
+
+function find_nearest_point(client_x, client_y) {
+  if (!select_points || !select_points.length) {
+    return null;
+  }
+  var svg = $(".pcb-view-cont svg:first-child");
+  if (!svg.length) {
+    return null;
+  }
+  var ctm = svg.get(0).getScreenCTM();
+  if (!ctm) {
+    return null;
+  }
+  var p = new DOMPoint(client_x, client_y).matrixTransform(ctm.inverse());
+  var best = null;
+  var best_d2 = Infinity;
+  select_points.each(function() {
+    var r = this.r.baseVal.value;
+    var dx = this.cx.baseVal.value - p.x;
+    var dy = this.cy.baseVal.value - p.y;
+    var d2 = dx * dx + dy * dy;
+    if (d2 <= r * r && d2 < best_d2) {
+      best_d2 = d2;
+      best = this;
+    }
+  });
+  return best;
+}
+
+function update_nearest_point(ev) {
+  if (select_pnt_state === 'none') {
+    return;
+  }
+  set_highlight_point(find_nearest_point(ev.clientX, ev.clientY));
+}
+
+$(".pcb-view-cont").on('mousemove', update_nearest_point)
+  .on('mouseleave', function() {
+    set_highlight_point(null);
+  })
+  .on('click', function(ev) {
+    if (select_pnt_state === 'none') {
+      return;
+    }
+    var point = find_nearest_point(ev.clientX, ev.clientY);
+    if (!point) {
+      return;
+    }
+    var idx = $(point).data('idx');
+    var layer = $(point).data('layer');
+    console.log('select point:' + layer + ':' + idx);
+    on_point_selected(layer, idx);
+  });
 
 update_svg();
 update_points_pos();
@@ -496,7 +606,7 @@ function visible_layer(i,v) {
 $("#update").click(function() {
 	let config = {
 		negative: $("#config-negative").is(":checked"),
-    clear_holes: $("#config-clear-holes").is(":checked"),
+    generate_kerning: $("#config-generate-kerning").is(":checked"),
     speed: parseFloat($("#config-speed").val()),
     flash_time: parseFloat($("#config-flash-time").val()),
     position_x: parseFloat($("#config-position-x").val()),
@@ -592,6 +702,7 @@ function on_point_selected(layer,idx) {
    }
    $(".pcb-view-cont svg:first-child #points").attr('visibility','hidden');
    select_pnt_state = 'none';
+   set_highlight_point(null);
    fetch('/api/pcb/select_pnt',{
         method: 'POST',
         headers: {

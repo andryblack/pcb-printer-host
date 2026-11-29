@@ -166,13 +166,6 @@ boolean {
 	page = 'pcb'
 }
 
-boolean {
-	name = 'pcb_clear_holes',
-	descr = 'Clear drill holes',
-	default = true,
-	page = 'pcb'
-}
-
 number {
 	name = 'pcb_drill_kern_r',
 	descr = 'Drill kerning r(mm)',
@@ -184,6 +177,13 @@ number {
 	name = 'pcb_drill_kern_or',
 	descr = 'Drill kerning outline r(mm)',
 	default = 0.5,
+	page = 'pcb'
+}
+
+boolean {
+	name = 'pcb_generate_kerning',
+	descr = 'Generate kerning',
+	default = true,
 	page = 'pcb'
 }
 
