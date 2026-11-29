@@ -6,6 +6,8 @@ module 'libpng'
 module 'git://github.com/andryblack/gerber-parser.git;proto=https'
 
 -- @lock@
+lock_module{"gerber-parser","0833291e6d575706a5b2af7ceae8e4eee58e14d6"}
+lock_module{"llae","b9abf48af609ad5d4e9297a07e474891e6d45f30"}
 -- @endlock@
 
 config('llae','extern_main',true)
